@@ -39,14 +39,20 @@ So: FB does the coarse server-side narrowing it's good at; we do the strict enfo
 ## Filters
 
 - **Location → Show only these / Always hide these** — text whitelist / blacklist, one per line (case-insensitive substring).
-- **Hide listings with no readable location** — drops cards whose city/state can't be parsed (recommended ON).
+- **Hide listings that ship** — drops cards that say "Ships to you" instead of a city (on by default).
+- **Hide group posts and listings with no city** — drops cards whose city/state can't be read. Posts from Facebook groups show the group's name where the city would be, so they fall under this one; turn it off to see them.
 - **Radius (strict mile cutoff)** — set a center (US ZIP or `City, ST`) and a miles value; each city is geocoded once, cached, and anything past the cutoff is hidden. The hard radius FB won't enforce on desktop.
 - **Recency → Listed within** — Any time / 24 hours / 7 days / 30 days. Re-queries Facebook server-side by setting `daysSinceListed` and reloading. Works on any results surface — the **Browse all** feed, a **category**, or a **search** — but not on item pages. The popup's status line tells you live whether it's *active on this page*, *will apply here*, or *needs a results page*. (FB still has no "older than N", and cards carry no date, so that remains impossible.)
 - **Sort newest first** / **Local pickup only** — server-side, via FB's own params (also search/category pages).
 - **Keywords → Must include / Exclude** — matched against the whole card text.
 - **Price Min / Max** — pushed to FB server-side *and* enforced locally as a backstop.
+- **Display → Hidden listings** — **Close the gaps** (default): hidden listings disappear and the rest close up, with no gaps and without touching Facebook's own layout (cards are moved visually; Facebook keeps loading more as you near the end). **Cover with a tile** keeps a hidden listing's slot and lays a plain tile over it naming the reason, with a **show** link. **Remove** takes the listing out entirely, which leaves gaps at the ends of rows: Facebook's feed is made of separate row containers that can't be reflowed.
+- **Display → Debug mode** — logs timings to the console and saves a diagnostic report in the extension's local storage every 20 seconds. Off by default.
+- **The "n hidden" count** on the launcher pill opens a list of what's hidden on the page, with thumbnails, price and reason. **Show** reveals a listing until you reload; **Always** never hides it again (it also undoes a dismissal). Clear the always-shown list in the popup.
 - **Display → Tidy layout** — collapses the gaps left behind when cards are hidden (helps most on the masonry home feed). Best-effort layout override; toggle off if any page looks wrong.
 - **Display → Badge** — bottom-right counter showing hidden count, radius, and recency window when active.
+- **Hidden listings → Hide sponsored listings** — hides Facebook's ad tiles (the tiles in the listing rows labelled "Ad") and any listing card labelled "Sponsored".
+- **Hidden listings → ×** — hover a listing and click × to dismiss it for good. An **Undo** toast appears for a few seconds. **Restore all** brings every dismissed listing back.
 
 Changes save automatically. Server-side ones reload the page; client-side ones apply live.
 
@@ -57,7 +63,20 @@ FB doesn't expose per-listing GPS in the feed, so the extension geocodes the **c
 - Places are looked up via **Open-Meteo** geocoding; US ZIP centers via **Zippopotam**. Both are free and need no API key.
 - Every lookup is **cached** in local storage, so after the first scroll through an area there are essentially no further network calls. A short queue keeps requests polite.
 - Distance is a haversine from your center to the **city centroid**. So the cutoff is enforced at city granularity — a town whose center is 18 mi out is hidden under a 15 mi radius even if its edge is closer. For most "keep it local" use this is exactly what you want; if you need a town that straddles your line, nudge the radius up a couple miles or whitelist it by text.
-- A card stays visible for the split second its city is being geocoded, then collapses if it's out of range. Cached cities are instant.
+- While a card's city is being geocoded, the card stays invisible (its space is kept, so the grid doesn't jump), then appears or collapses. Cached cities are instant. If a lookup fails (network trouble), the card is shown and the lookup retried a minute later.
+
+## No flash of unwanted listings
+
+The content script runs at `document_start` and immediately puts a gate class on the page. While it is up, `content.css` keeps every listing card transparent until the script has checked that card, so cards your filters reject are never painted. A `MutationObserver` checks only the cards Facebook inserts or changes, instead of rescanning the whole page.
+
+## Remembered hidden listings
+
+Two lists are kept in `chrome.storage.local` (this browser only), separately:
+
+- **Dismissed** — listings you removed with ×. They stay hidden whatever your filters say, until you restore them.
+- **Remembered from filters** — IDs of listings your filters rejected, so they are hidden instantly next time without waiting on a city lookup. The list is tagged with your current filter rules and discarded as soon as any rule (or the radius center) changes. Entries expire after 7 days, so a listing whose price later drops gets re-checked. Listings hidden only because their location couldn't be read are never remembered, since the card may simply not have finished loading.
+
+Both counts, with buttons to clear each, are in the **Hidden listings** section of the settings.
 
 ## How the rest works / limitations
 

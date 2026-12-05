@@ -33,9 +33,15 @@
   "content_scripts": [
     {
       "matches": ["*://*.facebook.com/marketplace/*"],
+      "js": ["page-hooks.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["*://*.facebook.com/marketplace/*"],
       "js": ["content.js"],
       "css": ["content.css"],
-      "run_at": "document_idle"
+      "run_at": "document_start"
     }
   ]
 }

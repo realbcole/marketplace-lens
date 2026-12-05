@@ -43,6 +43,10 @@ function pump() {
 const sGet = (k) => new Promise((r) => chrome.storage.local.get(k, r));
 const sSet = (o) => new Promise((r) => chrome.storage.local.set(o, r));
 
+const FETCH_TIMEOUT_MS = 8000;
+
+// Returns {lat, lon}, or null when the place genuinely isn't found.
+// Throws on network trouble, so callers don't mistake an outage for a miss.
 async function geocodePlace(place) {
   const parts = place.split(",").map((s) => s.trim());
   const name = parts[0];
@@ -52,14 +56,10 @@ async function geocodePlace(place) {
   const url =
     "https://geocoding-api.open-meteo.com/v1/search?count=10&language=en&format=json&name=" +
     encodeURIComponent(name);
-  let results = [];
-  try {
-    const r = await fetch(url);
-    const j = await r.json();
-    results = j.results || [];
-  } catch (e) {
-    return null;
-  }
+  const r = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+  if (!r.ok) throw new Error("geocode HTTP " + r.status);
+  const j = await r.json();
+  const results = j.results || [];
   if (!results.length) return null;
 
   let pick = results[0];
@@ -82,7 +82,8 @@ async function geocodeQuery(q) {
   // US ZIP
   if (/^\d{5}$/.test(q)) {
     try {
-      const r = await fetch("https://api.zippopotam.us/us/" + q);
+      const r = await fetch("https://api.zippopotam.us/us/" + q,
+        { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
       if (!r.ok) return null;
       const j = await r.json();
       const p = j.places && j.places[0];
@@ -97,8 +98,12 @@ async function geocodeQuery(q) {
     }
   }
 
-  const g = await geocodePlace(q);
-  return g ? { ...g, label: q } : null;
+  try {
+    const g = await geocodePlace(q);
+    return g ? { ...g, label: q } : null;
+  } catch (e) {
+    return null;
+  }
 }
 
 async function cachedGeocodePlace(place) {
@@ -106,7 +111,12 @@ async function cachedGeocodePlace(place) {
   const got = await sGet(key);
   if (got && got[key]) return got[key].miss ? null : got[key];
 
-  const res = await schedule(() => geocodePlace(place));
+  let res;
+  try {
+    res = await schedule(() => geocodePlace(place));
+  } catch (e) {
+    return { error: true };   // not cached: the page retries later
+  }
   await sSet({ [key]: res || { miss: true } });
   return res;
 }

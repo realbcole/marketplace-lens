@@ -2,6 +2,120 @@
   display: none !important;
 }
 
+/* Pre-render gate. content.js adds .mplens-gate to <html> at document_start;
+ * every listing link stays transparent (still laid out, so the grid doesn't
+ * jump) until the script marks it data-mplens="show". Opacity rather than
+ * visibility: innerText skips visibility:hidden text, and the parser needs it. */
+html.mplens-gate a[href*="/marketplace/item/"]:not([data-mplens="show"]),
+html.mplens-gate .mplens-row > :not([data-mplens-tile="ok"]):not([data-mplens-tile="card"]) {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* × dismiss button. The wrapper is absolutely positioned with no offsets, so
+ * it sits at the top-left of its card without changing the card's own
+ * positioning (which Facebook's masonry grid relies on). */
+.mplens-x-wrap {
+  position: absolute;
+  z-index: 3;
+  width: 0;
+  height: 0;
+}
+html:not(.mplens-dismiss-on) .mplens-x { display: none !important; }
+.mplens-x {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(20, 22, 26, 0.78);
+  color: #fff;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s ease, transform 0.12s ease, background 0.12s ease;
+}
+.mplens-cell:hover .mplens-x,
+.mplens-x:focus-visible { opacity: 1; }
+.mplens-x:hover { background: #c0392b; border-color: transparent; transform: scale(1.08); }
+.mplens-x svg { display: block; pointer-events: none; }
+
+/* Covered listings keep their slot (no gaps in Facebook's rows); everything
+ * in them is hidden and a plain tile sits on top naming the reason. */
+.mplens-pos { position: relative !important; }
+.mplens-covered > :not(.mplens-cover) { visibility: hidden !important; }
+.mplens-cover { display: none; }
+.mplens-covered > .mplens-cover {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 8px;
+  background: repeating-linear-gradient(135deg, #202226 0 12px, #1c1e22 12px 24px);
+  border: 1px solid #2e3137;
+  color: #8b919c;
+  font: 500 13px/1.2 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  text-align: center;
+  cursor: default;
+}
+.mplens-cover-title { color: #c9ccd2; font-weight: 600; font-size: 14px; }
+.mplens-cover-why { text-transform: lowercase; }
+.mplens-show {
+  margin-top: 4px;
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 12px;
+  color: #8b919c;
+  background: transparent;
+  border: 1px solid #3a3e45;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.mplens-show:hover { color: #e8d9ad; border-color: #8a7330; }
+
+/* undo toast after a dismissal */
+#mplens-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  z-index: 2147483647;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 12px 10px 16px;
+  border-radius: 10px;
+  font: 500 13px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  color: #e8d9ad;
+  background: #1d1f23;
+  border: 1px solid #5a4d2c;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4);
+  opacity: 0;
+  transform: translate(-50%, 8px);
+  pointer-events: none;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+#mplens-toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+#mplens-toast button {
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 0;
+  color: #1d1f23;
+  background: #f0c453;
+  cursor: pointer;
+}
+
 /* Tidy layout: when we've removed cards from a container, normalize it to a
  * simple left-to-right wrap so absolutely-positioned masonry feeds (the
  * Marketplace home grid) don't leave holes. Only applied to containers that
@@ -84,3 +198,125 @@
   border: 0;
   display: block;
 }
+
+/* "n hidden" list: opens from the count on the launcher pill */
+#mplens-launcher.mplens-active .mplens-count { text-decoration: underline dotted; text-underline-offset: 3px; }
+#mplens-hidden-panel {
+  position: fixed;
+  top: 116px;
+  right: 22px;
+  z-index: 2147483647;
+  width: 380px;
+  max-height: min(620px, calc(100vh - 140px));
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #16181c;
+  border: 1px solid #34373d;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+  color: #e6e7ea;
+  font: 13px/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  opacity: 0;
+  transform: translateY(-8px) scale(0.98);
+  transform-origin: top right;
+  pointer-events: none;
+  transition: opacity 0.14s ease, transform 0.14s ease;
+}
+#mplens-hidden-panel.open { opacity: 1; transform: none; pointer-events: auto; }
+.mplens-hp-head {
+  padding: 12px 14px;
+  font-weight: 600;
+  color: #f0c453;
+  border-bottom: 1px solid #2a2d33;
+}
+.mplens-hp-list { overflow-y: auto; padding: 6px 0; }
+.mplens-hp-empty { margin: 14px; color: #8b919c; }
+.mplens-hp-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px;
+}
+.mplens-hp-row:hover { background: #1d2026; }
+.mplens-hp-thumb {
+  flex: 0 0 52px;
+  width: 52px;
+  height: 52px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #232730;
+}
+.mplens-hp-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mplens-hp-text { flex: 1; min-width: 0; }
+.mplens-hp-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mplens-hp-meta { color: #8b919c; font-size: 12px; margin-top: 2px; }
+.mplens-hp-actions { display: flex; gap: 6px; }
+.mplens-hp-actions button {
+  padding: 4px 8px;
+  font: inherit;
+  font-size: 12px;
+  color: #c9ccd2;
+  background: transparent;
+  border: 1px solid #3a3e45;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.mplens-hp-actions button:hover { color: #f4e3b0; border-color: #8a7330; }
+.mplens-hp-link { cursor: pointer; }
+
+/* "hide again" on a listing revealed with "show": always visible, so it's
+ * clear which listings you've revealed */
+.mplens-rehide { display: none; }
+.mplens-revealed > .mplens-x-wrap .mplens-rehide {
+  display: block;
+  position: absolute;
+  top: 8px;
+  left: 40px;
+  white-space: nowrap;
+  padding: 5px 10px;
+  font: 600 12px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  color: #f4e3b0;
+  background: rgba(20, 22, 26, 0.82);
+  border: 1px solid #8a7330;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.mplens-revealed > .mplens-x-wrap .mplens-rehide:hover { background: #2a2620; }
+html:not(.mplens-dismiss-on) .mplens-revealed > .mplens-x-wrap .mplens-rehide { left: 8px; }
+
+/* "Close the gaps": a hidden listing keeps its box but is invisible; the
+ * visible ones are translated into the free slots (see compact()) */
+.mplens-ghost { visibility: hidden !important; pointer-events: none !important; }
+
+/* Loading indicator: a card that's still being checked (an image being
+ * scored, a city being looked up, text not rendered yet) shows a shimmering
+ * placeholder in its slot instead of a blank, then fades in. */
+html.mplens-gate .mplens-row > :has(a[href*="/marketplace/item/"][data-mplens="pending"]) {
+  background-image: linear-gradient(100deg,
+    rgba(128, 128, 128, 0.10) 20%, rgba(128, 128, 128, 0.22) 50%, rgba(128, 128, 128, 0.10) 80%);
+  background-size: 300% 100%;
+  background-clip: content-box;
+  border-radius: 8px;
+  animation: mplens-shimmer 1.3s linear infinite;
+}
+@keyframes mplens-shimmer { from { background-position: 100% 0; } to { background-position: -50% 0; } }
+/* fade in only: the transition sits on the "show" state, so hiding is instant */
+html.mplens-gate .mplens-row a[href*="/marketplace/item/"][data-mplens="show"] { transition: opacity 0.15s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  html.mplens-gate .mplens-row > :has(a[href*="/marketplace/item/"][data-mplens="pending"]) { animation: none; }
+}
+
+/* Close the gaps: hidden cards moved into the empty slots at the end of the
+ * feed, drawn as loading placeholders until Facebook loads more */
+html .mplens-ghost.mplens-filler {
+  visibility: visible !important;
+  background-image: linear-gradient(100deg,
+    rgba(128, 128, 128, 0.08) 20%, rgba(128, 128, 128, 0.18) 50%, rgba(128, 128, 128, 0.08) 80%);
+  background-size: 300% 100%;
+  background-clip: content-box;
+  border-radius: 8px;
+  animation: mplens-shimmer 1.6s linear infinite;
+}
+html .mplens-ghost.mplens-filler > * { visibility: hidden !important; }
+@media (prefers-reduced-motion: reduce) { html .mplens-ghost.mplens-filler { animation: none; } }

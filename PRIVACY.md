@@ -20,6 +20,12 @@ browser's `chrome.storage.sync` API. This data lives in your own browser and,
 if you have Chrome/Brave sync enabled, in your own Google account. It is never
 transmitted to the developer.
 
+To keep hidden listings hidden between visits, the extension also keeps two
+lists in `chrome.storage.local` (this browser only, never synced): the
+Marketplace listing IDs and titles of listings you dismiss with the × button,
+and the IDs of listings your filters rejected. You can clear either list from
+the settings panel at any time.
+
 ## Network requests the extension makes
 
 To enforce a strict mile radius, the extension converts place names into

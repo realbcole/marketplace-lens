@@ -62,8 +62,12 @@
         <textarea id="locationBlock" rows="1" placeholder="Brooklyn, NY"></textarea>
       </label>
       <label class="check">
+        <input type="checkbox" id="hideShipped" />
+        <span>Hide listings that ship ("Ships to you")</span>
+      </label>
+      <label class="check">
         <input type="checkbox" id="hideUnknownLocation" />
-        <span>Hide listings with no readable location</span>
+        <span>Hide group posts and listings with no city</span>
       </label>
     </section>
 
@@ -118,9 +122,43 @@
       </label>
     </section>
 
+    <!-- HIDDEN LISTINGS -->
+    <section>
+      <h2>Hidden listings</h2>
+      <label class="check">
+        <input type="checkbox" id="hideSponsored" />
+        <span>Hide sponsored listings (ads)</span>
+      </label>
+      <label class="check">
+        <input type="checkbox" id="showDismiss" />
+        <span>Show &times; on listings to dismiss them for good</span>
+      </label>
+      <div class="memory-row">
+        <span class="memory-count" id="dismissedCount">0 dismissed</span>
+        <button id="restoreDismissed" class="ghost">Restore all</button>
+      </div>
+      <div class="memory-row">
+        <span class="memory-count" id="allowedCount">0 always shown</span>
+        <button id="clearAllowed" class="ghost">Clear</button>
+      </div>
+      <div class="memory-row">
+        <span class="memory-count" id="rejectedCount">0 remembered</span>
+        <button id="forgetRejected" class="ghost">Forget</button>
+      </div>
+      <p class="note">Dismissed listings stay hidden when you change filters. Remembered ones were hidden by your filters; that memory resets whenever a filter changes.</p>
+    </section>
+
     <!-- DISPLAY -->
     <section>
       <h2>Display</h2>
+      <label class="field">
+        <span>Hidden listings</span>
+        <select id="hideStyle">
+          <option value="compact">Close the gaps (recommended)</option>
+          <option value="cover">Cover with a tile</option>
+          <option value="remove">Remove (leaves gaps in rows)</option>
+        </select>
+      </label>
       <label class="check">
         <input type="checkbox" id="tidyGrid" />
         <span>Tidy layout (collapse gaps from hidden items)</span>
@@ -128,6 +166,10 @@
       <label class="check">
         <input type="checkbox" id="showBadge" />
         <span>Show "n hidden" badge on the page</span>
+      </label>
+      <label class="check">
+        <input type="checkbox" id="debug" />
+        <span>Debug mode <em>(timings and diagnostic reports, kept in this browser)</em></span>
       </label>
     </section>
   </main>

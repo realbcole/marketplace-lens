@@ -9,6 +9,7 @@ const DEFAULTS = {
   priceMin: null,
   priceMax: null,
   hideUnknownLocation: true,
+  hideShipped: true,
   showBadge: true,
   radiusEnabled: false,
   radiusMiles: 25,
@@ -16,7 +17,11 @@ const DEFAULTS = {
   sortNewest: false,
   localPickupOnly: false,
   steerFb: false,
-  tidyGrid: true
+  tidyGrid: true,
+  showDismiss: true,
+  hideSponsored: true,
+  hideStyle: "compact",
+  debug: false
 };
 
 const LIST_FIELDS = [
@@ -26,11 +31,13 @@ const LIST_FIELDS = [
   "keywordsInclude"
 ];
 const BOOL_FIELDS = [
-  "enabled", "hideUnknownLocation", "showBadge",
-  "radiusEnabled", "sortNewest", "localPickupOnly", "steerFb", "tidyGrid"
+  "enabled", "hideUnknownLocation", "hideShipped", "showBadge", "debug",
+  "radiusEnabled", "sortNewest", "localPickupOnly", "steerFb", "tidyGrid",
+  "showDismiss", "hideSponsored"
 ];
 const NUM_FIELDS = ["priceMin", "priceMax", "radiusMiles"];
-const SELECT_FIELDS = ["recency"];
+const SELECT_FIELDS = ["recency"];          // numeric values
+const CHOICE_FIELDS = ["hideStyle"];        // string values
 
 const $ = (id) => document.getElementById(id);
 
@@ -51,6 +58,7 @@ function load() {
     BOOL_FIELDS.forEach((k) => ($(k).checked = !!s[k]));
     NUM_FIELDS.forEach((k) => ($(k).value = s[k] == null ? "" : s[k]));
     SELECT_FIELDS.forEach((k) => ($(k).value = String(s[k] ?? 0)));
+    CHOICE_FIELDS.forEach((k) => ($(k).value = s[k] ?? DEFAULTS[k]));
     syncRadiusBody(); // run AFTER checkbox state is restored, not before
   });
 }
@@ -64,6 +72,7 @@ function collect() {
     out[k] = v === "" ? null : Number(v);
   });
   SELECT_FIELDS.forEach((k) => (out[k] = Number($(k).value)));
+  CHOICE_FIELDS.forEach((k) => (out[k] = $(k).value));
   return out;
 }
 
@@ -95,13 +104,41 @@ document.addEventListener("DOMContentLoaded", () => {
   // toggles: save immediately
   BOOL_FIELDS.forEach((k) => $(k).addEventListener("change", save));
   // selects: save immediately
-  SELECT_FIELDS.forEach((k) => $(k).addEventListener("change", save));
+  [...SELECT_FIELDS, ...CHOICE_FIELDS].forEach((k) => $(k).addEventListener("change", save));
 
   $("clear").addEventListener("click", () => {
     chrome.storage.sync.set(DEFAULTS, () => {
       load();
       flashSaved();
     });
+  });
+
+  // ---- remembered hidden listings ----
+  refreshMemory();
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === "local" && (changes.dismissed || changes.allowed || changes.ruleCache)) refreshMemory();
+  });
+  // restoring every dismissal can't be undone, so it takes a second click
+  $("restoreDismissed").addEventListener("click", (e) => {
+    const btn = e.currentTarget;
+    if (!btn.classList.contains("confirm")) {
+      btn.classList.add("confirm");
+      btn.textContent = "Sure?";
+      clearTimeout(btn._t);
+      btn._t = setTimeout(() => {
+        btn.classList.remove("confirm");
+        btn.textContent = "Restore all";
+      }, 3000);
+      return;
+    }
+    clearTimeout(btn._t);
+    btn.classList.remove("confirm");
+    btn.textContent = "Restore all";
+    chrome.storage.local.remove("dismissed");
+  });
+  $("clearAllowed").addEventListener("click", () => chrome.storage.local.remove("allowed"));
+  $("forgetRejected").addEventListener("click", () => {
+    chrome.storage.local.remove("ruleCache");
   });
 
   // ---- radius center ----
@@ -143,6 +180,20 @@ function refreshCenter() {
       st.className = "center-status";
       st.textContent = "no center set";
     }
+  });
+}
+
+function refreshMemory() {
+  chrome.storage.local.get(["dismissed", "allowed", "ruleCache"], ({ dismissed, allowed, ruleCache }) => {
+    const a = Object.keys(allowed || {}).length;
+    $("allowedCount").textContent = `${a} always shown`;
+    $("clearAllowed").disabled = a === 0;
+    const d = Object.keys(dismissed || {}).length;
+    const r = Object.keys((ruleCache && ruleCache.rejected) || {}).length;
+    $("dismissedCount").textContent = `${d} dismissed`;
+    $("restoreDismissed").disabled = d === 0;
+    $("rejectedCount").textContent = `${r} remembered from filters`;
+    $("forgetRejected").disabled = r === 0;
   });
 }
 
